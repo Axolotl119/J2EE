@@ -1,47 +1,56 @@
 package fit.hutech.spring.services;
 
-import fit.hutech.spring.entities.Book; 
-import lombok.RequiredArgsConstructor; 
-import org.springframework.stereotype.Service; 
+import fit.hutech.spring.entities.Book;
+import fit.hutech.spring.repositories.IBookRepository;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
 
-import java.util.List; 
-import java.util.Optional; // Thêm import này để dùng Optional
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
-@Service 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+@Service
 @RequiredArgsConstructor
+@Transactional(
+        isolation = Isolation.SERIALIZABLE,
+        rollbackFor = {Exception.class, Throwable.class}
+)
 public class BookService {
-    private final List<Book> books; 
 
-    public List<Book> getAllBooks() { 
-        return books; 
-    } 
+    private final IBookRepository bookRepository;
 
-    // Bổ sung hàm tìm sách theo ID
+    public List<Book> getAllBooks(Integer pageNo,
+                                  Integer pageSize,
+                                  String sortBy) {
+        return bookRepository.findAllBooks(pageNo, pageSize, sortBy);
+    }
+
     public Optional<Book> getBookById(Long id) {
-        return books.stream()
-                .filter(book -> book.getId().equals(id))
-                .findFirst();
+        return bookRepository.findById(id);
     }
 
-    // Bổ sung hàm thêm sách mới
     public void addBook(Book book) {
-        books.add(book);
+        bookRepository.save(book);
     }
 
-    // Hàm cập nhật thông tin sách
-    public void updateBook(Book book) {
-        var bookOptional = getBookById(book.getId());
-        if (bookOptional.isPresent()) {
-            Book bookUpdate = bookOptional.get();
-            bookUpdate.setTitle(book.getTitle());
-            bookUpdate.setAuthor(book.getAuthor());
-            bookUpdate.setPrice(book.getPrice());
-            bookUpdate.setCategory(book.getCategory());
-        }
+    public void updateBook(@NotNull Book book) {
+        Book existingBook = bookRepository
+                .findById(book.getId())
+                .orElse(null);
+
+        Objects.requireNonNull(existingBook).setTitle(book.getTitle());
+        existingBook.setAuthor(book.getAuthor());
+        existingBook.setPrice(book.getPrice());
+        existingBook.setCategory(book.getCategory());
+
+        bookRepository.save(existingBook);
     }
 
-    // Hàm xóa sách theo ID
     public void deleteBookById(Long id) {
-        getBookById(id).ifPresent(books::remove);
+        bookRepository.deleteById(id);
     }
 }
